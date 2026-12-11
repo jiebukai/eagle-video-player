@@ -176,10 +176,45 @@ src/playlist.js          调 Eagle API 取素材、探测元数据、排播放�
 src/demo-data.js         离线演示数据（canvas 录占位视频）
 src/smoke-test.js        键位冒烟测试
 tools/selfcheck.js       静态自检
+tools/release.js         一键发版（版本号→自检→打包→SHA→tag/Release→上传→回下载校验）
 tools/make-logo.py       生成图标
 REPORT.md                调研报告（路线对比与来源）
 docs-preview-player.png  界面截图（?demo=1 演示数据，非 Eagle 内实拍）
 ```
+
+---
+
+## 发版（维护者）
+
+`tools/release.js` 用一条命令跑完全部发版流程。零依赖，只用 Node 内置模块（Node 18+ 即可，本机 v24 实测）。
+
+```bash
+node tools/release.js --check          # 只读检查：token 身份、仓库权限、目标版本号是否已被占用
+node tools/release.js --dry-run 0.2.2  # 完整演练：自检 + 打包 + 算 SHA，不动 git、不碰 GitHub
+node tools/release.js 0.2.2            # 正式发版
+node tools/release.js --draft 0.2.2    # 发成草稿，先自己看一眼再点 Publish
+```
+
+它依次做十件事：
+
+1. 校验版本号（必须大于 `manifest.json` 里的当前值，且没被已有 tag / Release 占用）
+2. 把 `manifest.json` 的 `version` 写成新版本号（保留原有缩进格式）
+3. 跑 `tools/selfcheck.js`，不通过就停
+4. 打包 zip（脚本内手写 ZIP 写入，不依赖 7-Zip / `Compress-Archive`；`tools/release.js` 自身不会被打进包里）
+5. 计算 SHA-256
+6. `git commit` + `git tag -a v<版本>`
+7. `git push` 分支与 tag
+8. 建 Release（同 tag 已存在则复用），正文里的变更列表由 `git log` 自动生成
+9. 上传资产（同名旧资产先删后传）
+10. **回下载校验**：把刚传上去的文件再从 GitHub 拉回来，比对大小和 SHA-256
+
+> zip 内所有条目共用同一个时间戳（上一个提交的时间），所以**内容相同 ⇒ zip 字节完全相同**：`--dry-run` 打印的 SHA-256 就是最终产物的 SHA-256，可以提前核对。
+>
+> 任何一步失败，脚本会把 `manifest.json` 的版本号还原，修好后用**同一个版本号**重跑即可续接 —— commit、tag、Release、资产上传四步都做了幂等处理。
+
+凭据按顺序取：`GITHUB_TOKEN` / `GH_TOKEN` / `GITHUB_PERSONAL_ACCESS_TOKEN` 环境变量 → Windows 凭据管理器（git 的 `wincred`）→ `~/.git-credentials`。脚本只报告来源和长度，**不打印 token 内容**，也不落盘。
+
+常用参数：`--allow-dirty`（连同未提交的改动一起发）、`--no-push`（只做本地部分，不碰 GitHub）、`--skip-verify`（跳过回下载校验）、`--note "…"` 或 `--note-file <文件>`（在自动生成的变更列表后面追加发版说明）。
 
 ---
 
