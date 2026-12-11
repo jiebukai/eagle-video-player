@@ -393,9 +393,18 @@ function readManifest() {
  */
 function setManifestVersion(ver) {
   const original = fs.readFileSync(MANIFEST_PATH, 'utf8');
-  const re = new RegExp(`^([ \\t]*)"${VF_ESCAPED}"([ \\t]*):([ \\t]*)"[^"]*"`, 'm');
-  if (!re.test(original)) die(`${CFG.versionFile} 里定位不到 "${VF}" 行`, '手工检查该行的写法');
-  const next = original.replace(re, `$1"${VF}"$2:$3"${ver}"`);
+  // 优先匹配行首缩进的写法（manifest.json / 常规 package.json）；
+  // 找不到再退回不锚定的写法（单行 JSON 如 {"version":"1.0.0"} 也能改）
+  const reLine = new RegExp(`^([ \\t]*)"${VF_ESCAPED}"([ \\t]*):([ \\t]*)"[^"]*"`, 'm');
+  const reAny = new RegExp(`"${VF_ESCAPED}"([ \\t]*):([ \\t]*)"[^"]*"`);
+  let re = reLine;
+  if (!reLine.test(original)) {
+    if (!reAny.test(original)) die(`${CFG.versionFile} 里定位不到 "${VF}" 字段`, '手工检查该字段的写法');
+    re = reAny;
+  }
+  const next = re === reLine
+    ? original.replace(reLine, `$1"${VF}"$2:$3"${ver}"`)
+    : original.replace(reAny, `"${VF}"$1:$2"${ver}"`);
   fs.writeFileSync(MANIFEST_PATH, next, 'utf8');
   return original;
 }
