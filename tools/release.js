@@ -31,6 +31,15 @@
 'use strict';
 
 const fs = require('node:fs');
+
+// 颜色表放在最前面：loadConfig()/die() 可能在任何常量初始化之前就调用它
+const USE_COLOR = process.argv.includes('--color') ? true
+  : process.argv.includes('--no-color') ? false : Boolean(process.stdout.isTTY);
+const C = USE_COLOR
+  ? { g: '\x1b[32m', r: '\x1b[31m', y: '\x1b[33m', c: '\x1b[36m', d: '\x1b[2m', z: '\x1b[0m' }
+  : { g: '', r: '', y: '', c: '', d: '', z: '' };
+
+
 const path = require('node:path');
 const zlib = require('node:zlib');
 const crypto = require('node:crypto');
@@ -40,41 +49,120 @@ const cp = require('node:child_process');
 // 常量
 // ────────────────────────────────────────────────────────────
 
+// ────────────────────────────────────────────────────────────
+// 项目配置
+//
+// 这个脚本本身是按"Eagle 插件"写的，但配置项都能换。换工作区时二选一：
+//   A. 改下面这些常量（最省事）；
+//   B. 在工程根目录放一份 release.config.json，用同名字段覆盖（不改脚本本体）。
+// 字段含义见 --help 的"换到别的项目"一节。
+// ────────────────────────────────────────────────────────────
+
 const ROOT = path.resolve(__dirname, '..');
-const PLUGIN_DIR_NAME = 'eagle-video-player'; // zip 内顶层目录名，必须与插件目录同名
 const API_BASE = 'https://api.github.com';
 const UPLOAD_BASE = 'https://uploads.github.com';
-const UA = 'eagle-video-player-release';
+
+/** 内置默认值：Eagle 视频播放器插件 */
+const DEFAULTS = {
+  /** 附件名与 zip 内顶层目录名（两者同名，插件目录要求如此） */
+  packageName: 'eagle-video-player',
+  /** Release 正文与横幅的标题 */
+  displayName: 'Eagle 视频播放器插件',
+  /** 会进 zip 的根级文件（顺序即 zip 内顺序，便于复现） */
+  rootFiles: [
+    'manifest.json',
+    'index.html',
+    'logo.png',
+    'README.md',
+    'DIST-README.md',
+    'REPORT.md',
+    'POC-CHECKLIST.md',
+    'docs-preview-player.png',
+    'LICENSE',
+  ],
+  /** 会整体递归收进 zip 的目录 */
+  packDirs: ['src', '_locales', 'tools'],
+  /** 明确排除（相对路径，posix 分隔符）。发版脚本自身不进发布包。 */
+  exclude: ['tools/release.js'],
+  /** 目录名黑名单（出现在路径任一段就跳过） */
+  excludeDirs: ['node_modules', '.git', '.github', '.vscode', '.idea', '.dsh-ops'],
+  /** 发版前自检脚本；设为空字符串则跳过自检 */
+  selfcheck: 'tools/selfcheck.js',
+  /** 版本号字段所在文件与字段名 */
+  versionFile: 'manifest.json',
+  versionField: 'version',
+  /**
+   * Release 正文模板。可用占位符：
+   *   {{name}} {{ver}} {{zipName}} {{size}} {{sha}} {{changes}} {{repoUrl}}
+   * 为空则用内置通用模板。
+   */
+  releaseBody: [
+    '',
+    '## 安装',
+    '',
+    '1. 下载本页附件 `eagle-video-player-{{ver}}.zip` 并解压；',
+    '2. 把整个 `eagle-video-player` 文件夹放进 %APPDATA% 下的 Eagle/Plugins/ 目录；',
+    '3. 重启 Eagle，在素材库里双击任意视频即可。',
+    '',
+    '> **`_locales` 目录名不能改**，否则插件面板里会显示成 `{{manifest.app.name}}` 这样的占位符。',
+    '',
+    '',
+    '## 键位速查',
+    '',
+    '| 按键 | 动作 |',
+    '| --- | --- |',
+    '| `←` / `→` | 后退 / 前进 5 秒（**不再切换文件**） |',
+    '| `Shift` + `←` / `→` | 微调 1 秒 |',
+    '| `Ctrl` + `←` / `→` | 跳 60 秒 |',
+    '| `Space` | 播放 / 暂停 |',
+    '| `[` / `]` | 上一个 / 下一个视频 |',
+    '| `Tab` | 显示 / 隐藏播放列表 |',
+    '| `F` | 全屏 / 退出全屏 |',
+    '| `?` | 快捷键帮助 |',
+    '',
+    '完整键位表：{{repoUrl}}#键位表',
+  ].join('\n'),
+};
+
+const CONFIG_PATH = path.join(ROOT, 'release.config.json');
+
+function loadConfig() {
+  if (!fs.existsSync(CONFIG_PATH)) return { ...DEFAULTS };
+  let user;
+  try {
+    user = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+  } catch (e) {
+    die(`release.config.json 解析失败：${e.message}`);
+  }
+  const merged = { ...DEFAULTS };
+  for (const [k, v] of Object.entries(user)) {
+    if (!(k in DEFAULTS)) {
+      die(`release.config.json 里有未知字段 "${k}"`, `可用字段：${Object.keys(DEFAULTS).join(', ')}`);
+    }
+    merged[k] = v;
+  }
+  return merged;
+}
+
+const CFG = loadConfig();
+const PLUGIN_DIR_NAME = CFG.packageName;
+const UA = `${CFG.packageName}-release`;
 
 /** 会进 zip 的根级文件（顺序即 zip 内顺序，便于复现） */
-const ROOT_FILES = [
-  'manifest.json',
-  'index.html',
-  'logo.png',
-  'README.md',
-  'DIST-README.md',
-  'REPORT.md',
-  'POC-CHECKLIST.md',
-  'docs-preview-player.png',
-  'LICENSE',
-];
+const ROOT_FILES = CFG.rootFiles;
 
 /** 会整体递归收进 zip 的目录 */
-const PACK_DIRS = ['src', '_locales', 'tools'];
+const PACK_DIRS = CFG.packDirs;
 
 /** 明确排除（相对路径，posix 分隔符）。发版脚本自身不进发布包。 */
-const EXCLUDE = new Set(['tools/release.js']);
+const EXCLUDE = new Set(CFG.exclude);
 
 /** 目录名黑名单（出现在路径任一段就跳过） */
-const EXCLUDE_DIRS = new Set(['node_modules', '.git', '.github', '.vscode', '.idea', '.dsh-ops']);
+const EXCLUDE_DIRS = new Set(CFG.excludeDirs);
 
 // ────────────────────────────────────────────────────────────
 // 输出小工具（状态标记用 ASCII，避免旧终端里符号乱码）
 // ────────────────────────────────────────────────────────────
-
-const C = process.stdout.isTTY
-  ? { g: '\x1b[32m', r: '\x1b[31m', y: '\x1b[33m', c: '\x1b[36m', d: '\x1b[2m', z: '\x1b[0m' }
-  : { g: '', r: '', y: '', c: '', d: '', z: '' };
 
 let phaseNo = 0;
 
@@ -118,6 +206,9 @@ function parseArgs(argv) {
     else if (a === '--no-push') o.noPush = true;
     else if (a === '--check') o.check = true;
     else if (a === '--help' || a === '-h') o.help = true;
+    else if (a === '--color' || a === '--no-color') {
+      /* 颜色开关在文件顶部就生效了，这里只是别把它当成未知选项 */
+    }
     else if (a === '--note') {
       o.note = argv[i + 1];
       if (!o.note) die('--note 后面要跟一段说明文字');
@@ -146,14 +237,38 @@ const HELP = `
 
 选项：
   -n, --dry-run    只做本地构建（改版本 → 自检 → 打包 → SHA-256）
-                   结束时把 manifest.json 还原，不改 git、不发网络请求
+                   结束时把版本号文件还原，不改 git、不发网络请求
   --check          只读检查：凭据能否用、仓库对不对、该版本是否已有 Release
                    零副作用，适合正式发版前先跑一遍
   --draft          建"草稿 Release"（别人看不到），你在网页上确认后手动发布
   --allow-dirty    允许工作区有未提交改动；这些改动会一起进发版提交
   --no-push        只本地 commit + tag，不 push
   --skip-verify    跳过"下载回来比对 SHA-256"这一步（不建议）
+  --color          强制彩色输出（管道/日志里也能看清状态标记）
+  --no-color       关闭颜色
   -h, --help       显示本帮助
+
+换到别的项目（release.config.json）：
+
+  这个脚本按 Eagle 插件写的，但配置都能换。在工程根目录放一份
+  release.config.json（与 manifest.json 同级），字段全是可选的，
+  不写就沿用内置默认值：
+
+    packageName    附件名与 zip 内顶层目录名（默认 eagle-video-player）
+    displayName    Release 正文与横幅里的名字
+    rootFiles      进 zip 的根级文件列表
+    packDirs       整体递归打包的目录
+    exclude        额外排除的相对路径
+    excludeDirs    目录名黑名单
+    selfcheck      发版前自检脚本（相对路径；空字符串 = 跳过）
+    versionFile    版本号所在文件（默认 manifest.json，可换 package.json）
+    versionField   版本号字段名（默认 version）
+    releaseBody    自定义 Release 正文，支持占位符：
+                   {{name}} {{ver}} {{zipName}} {{size}} {{sha}} {{changes}} {{repoUrl}}
+
+  版本号字段用正则就地改写，不依赖 JSON 也不依赖 Eagle 的 manifest 结构，
+  所以换成 package.json / pyproject 风格的文件也能用（只要该行形如
+  "version": "1.2.3"）。
 
 例：
   node tools/release.js 0.2.1
@@ -201,6 +316,24 @@ function readJson(p) {
   return JSON.parse(fs.readFileSync(p, 'utf8'));
 }
 
+/** 终端显示宽度：中日韩全角与常见全角标点算 2 格，其余算 1 格 */
+function visualWidth(str) {
+  let w = 0;
+  for (const ch of str) {
+    const c = ch.codePointAt(0);
+    const wide =
+      (c >= 0x1100 && c <= 0x115f) ||
+      (c >= 0x2e80 && c <= 0xa4cf) ||
+      (c >= 0xac00 && c <= 0xd7a3) ||
+      (c >= 0xf900 && c <= 0xfaff) ||
+      (c >= 0xfe30 && c <= 0xfe6f) ||
+      (c >= 0xff00 && c <= 0xff60) ||
+      (c >= 0xffe0 && c <= 0xffe6);
+    w += wide ? 2 : 1;
+  }
+  return w;
+}
+
 function prettySize(n) {
   return `${n.toLocaleString('en-US')} 字节`;
 }
@@ -237,29 +370,32 @@ function compareVer(a, b) {
 }
 
 // ────────────────────────────────────────────────────────────
-// manifest.json
+// 版本号文件（默认 manifest.json；可由 CFG.versionFile / CFG.versionField 改）
 // ────────────────────────────────────────────────────────────
 
-const MANIFEST_PATH = path.join(ROOT, 'manifest.json');
+const MANIFEST_PATH = path.join(ROOT, CFG.versionFile);
+const VF = CFG.versionField;
+/** 字段名里的正则特殊字符要转义 */
+const VF_ESCAPED = VF.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function readManifest() {
-  const m = readJson(MANIFEST_PATH);
-  if (!m || typeof m.version !== 'string') {
-    die('manifest.json 里找不到 version 字段');
-  }
-  return m;
+  if (!fs.existsSync(MANIFEST_PATH)) die(`找不到 ${CFG.versionFile}`);
+  const src = fs.readFileSync(MANIFEST_PATH, 'utf8');
+  // 取值不靠 JSON.parse，换成 package.json 这类也照样能用
+  const m = src.match(new RegExp(`"${VF_ESCAPED}"[ \\t]*:[ \\t]*"([^"]*)"`));
+  if (!m) die(`${CFG.versionFile} 里找不到 "${VF}" 字段`);
+  return { version: m[1], raw: src };
 }
 
 /**
- * 改写 manifest.json 的 version，保持原有缩进与换行风格。
+ * 改写版本号字段，保持原有缩进与换行风格。
  * 返回原文件内容（用于还原）。
  */
 function setManifestVersion(ver) {
   const original = fs.readFileSync(MANIFEST_PATH, 'utf8');
-  const next = original.replace(/^([ \t]*)"version"[ \t]*:[ \t]*"[^"]*"/m, `$1"version": "${ver}"`);
-  if (next === original && !original.includes(`"version": "${ver}"`)) {
-    die('改写 manifest.json 的 version 失败', '手工检查该文件的 version 行格式');
-  }
+  const re = new RegExp(`^([ \\t]*)"${VF_ESCAPED}"([ \\t]*):([ \\t]*)"[^"]*"`, 'm');
+  if (!re.test(original)) die(`${CFG.versionFile} 里定位不到 "${VF}" 行`, '手工检查该行的写法');
+  const next = original.replace(re, `$1"${VF}"$2:$3"${ver}"`);
   fs.writeFileSync(MANIFEST_PATH, next, 'utf8');
   return original;
 }
@@ -273,9 +409,16 @@ function restoreManifest(original) {
 // ────────────────────────────────────────────────────────────
 
 function runSelfcheck() {
-  const script = path.join(ROOT, 'tools', 'selfcheck.js');
+  if (!CFG.selfcheck) {
+    warn('release.config.json 里 selfcheck 为空，跳过发版前自检');
+    return;
+  }
+  const script = path.join(ROOT, CFG.selfcheck);
   if (!fs.existsSync(script)) {
-    die('找不到 tools/selfcheck.js，无法在发版前自检');
+    die(
+      `找不到 ${CFG.selfcheck}，无法在发版前自检`,
+      '在 release.config.json 里把 selfcheck 改成实际脚本，或设为空字符串跳过',
+    );
   }
   const r = cp.spawnSync(process.execPath, [script], { cwd: ROOT, encoding: 'utf8' });
   const out = `${r.stdout || ''}${r.stderr || ''}`.trimEnd();
@@ -283,7 +426,7 @@ function runSelfcheck() {
     if (line.trim()) console.log(`    ${C.d}│ ${line}${C.z}`);
   });
   if (r.status !== 0) {
-    die(`自检未通过（退出码 ${r.status}）`, '先修到 node tools/selfcheck.js 全绿再发版');
+    die(`自检未通过（退出码 ${r.status}）`, `先修到 node ${CFG.selfcheck} 全绿再发版`);
   }
 }
 
@@ -639,55 +782,50 @@ function changelogFromGit(prevTag) {
   return kept.map((l) => `- ${l}`).join('\n');
 }
 
-function buildReleaseBody({ ver, sizeText, sha, changelog, note, repoUrl }) {
-  const changes = note ? note.trim() : changelog;
-  return `Eagle 视频播放器插件 **v${ver}**。
-
-## 安装
-
-1. 下载本页附件 \`eagle-video-player-${ver}.zip\` 并解压；
-2. 把整个 \`eagle-video-player\` 文件夹放进 \`%APPDATA%\\Eagle\\Plugins\\\` ；
-3. 重启 Eagle，在素材库里双击任意视频即可。
-
-> **\`_locales\` 目录名不能改**，否则插件面板里会显示成 \`{{manifest.app.name}}\` 这样的占位符。
-
+const DEFAULT_BODY_TAIL = `
 ## 本次变更
 
-${changes}
-
-## 键位速查
-
-| 按键 | 动作 |
-| --- | --- |
-| \`←\` / \`→\` | 后退 / 前进 5 秒（**不再切换文件**） |
-| \`Shift\` + \`←\` / \`→\` | 微调 1 秒 |
-| \`Ctrl\` + \`←\` / \`→\` | 跳 60 秒 |
-| \`Space\` | 播放 / 暂停 |
-| \`[\` / \`]\` | 上一个 / 下一个视频 |
-| \`Tab\` | 显示 / 隐藏播放列表 |
-| \`F\` | 全屏 / 退出全屏 |
-| \`?\` | 快捷键帮助 |
-
-完整键位表：${repoUrl}#键位表
+{{changes}}
 
 ## 附件校验
 
 | 项 | 值 |
 | --- | --- |
-| 文件 | \`eagle-video-player-${ver}.zip\` |
-| 大小 | ${sizeText} |
-| SHA-256 | \`${sha}\` |
+| 文件 | \`{{zipName}}\` |
+| 大小 | {{size}} |
+| SHA-256 | \`{{sha}}\` |
 
 Windows 上校验下载结果：
 
 \`\`\`powershell
-Get-FileHash .\\eagle-video-player-${ver}.zip -Algorithm SHA256
+Get-FileHash .${'\\'}{{zipName}} -Algorithm SHA256
 \`\`\`
 
-## 限制与排查
-
-支持哪些格式、打不开时怎么逐条排查，见 ${repoUrl}#它做什么不做什么 。
+更详细的说明：{{repoUrl}}
 `;
+
+/**
+ * 拼 Release 正文。
+ * 配置了 releaseBody 就用它（可含 {{…}} 占位符），否则用内置通用模板。
+ * 占位符：{{name}} {{ver}} {{zipName}} {{size}} {{sha}} {{changes}} {{repoUrl}}
+ */
+function buildReleaseBody({ ver, sizeText, sha, changelog, note, repoUrl }) {
+  const changes = note ? note.trim() : changelog;
+  const zipName = `${PLUGIN_DIR_NAME}-${ver}.zip`;
+  const tpl = CFG.releaseBody
+    ? `${CFG.releaseBody}\n${DEFAULT_BODY_TAIL}`
+    : `${CFG.displayName} **v${ver}**。\n${DEFAULT_BODY_TAIL}`;
+
+  const vars = {
+    name: CFG.displayName,
+    ver,
+    zipName,
+    size: sizeText,
+    sha,
+    changes,
+    repoUrl,
+  };
+  return tpl.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 }
 
 // ────────────────────────────────────────────────────────────
@@ -704,10 +842,10 @@ async function main() {
 
   console.log(`${C.c}
 ╔══════════════════════════════════════════════════════════════╗
-║  Eagle 视频播放器插件 · 发版 v${ver}${' '.repeat(Math.max(0, 33 - ver.length))}║
+║  ${CFG.displayName} · 发版 v${ver}${" ".repeat(Math.max(0, 62 - visualWidth(CFG.displayName) - ver.length))}║
 ╚══════════════════════════════════════════════════════════════╝${C.z}`);
 
-  if (opts.dryRun) warn('dry-run 模式：不 commit、不 push、不发 Release、不上传；结束会还原 manifest.json');
+  if (opts.dryRun) warn(`dry-run 模式：不 commit、不 push、不发 Release、不上传；结束会还原 ${CFG.versionFile}`);
 
   let manifestOriginal = null; // 一旦写版本就记下原文，失败时还原
 
@@ -716,7 +854,7 @@ async function main() {
     phase('版本号与仓库检查');
     const manifest = readManifest();
     const currentVer = manifest.version;
-    info(`manifest.json 当前版本：${currentVer} → 目标 ${ver}`);
+    info(`${CFG.versionFile} 当前版本：${currentVer} → 目标 ${ver}`);
 
     if (compareVer(ver, currentVer) < 0) {
       die(`版本号倒退了：${ver} < ${currentVer}`, '发版只应递增；确认是否写错');
@@ -771,12 +909,12 @@ ${C.g}检查通过${C.z} —— 凭据可用、仓库可访问。正式发版：
     }
 
     // ── 2. 写版本号
-    phase('写入 manifest.json 版本号');
+    phase(`写入 ${CFG.versionFile} 的 ${CFG.versionField}`);
     if (ver === currentVer) {
       ok(`版本号已是 ${ver}，跳过改写`);
     } else {
       manifestOriginal = setManifestVersion(ver);
-      ok(`manifest.json version = ${ver}`);
+      ok(`${CFG.versionFile} 的 ${CFG.versionField} = ${ver}`);
     }
 
     // ── 3. 自检
@@ -802,14 +940,14 @@ ${C.g}检查通过${C.z} —— 凭据可用、仓库可访问。正式发版：
       console.log(`
 ${C.y}dry-run 结束${C.z}
   zip 已生成：${zipPath}
-  仅作检查用；manifest.json 已还原到 ${currentVer}，git 状态未改动。
+  仅作检查用；${CFG.versionFile} 已还原到 ${currentVer}，git 状态未改动。
   正式发版：node tools/release.js ${ver}`);
       return;
     }
 
     // ── 6. 本地 git：commit + tag
     phase('提交与打 tag');
-    const stagedArgs = opts.allowDirty ? ['add', '-A'] : ['add', 'manifest.json'];
+    const stagedArgs = opts.allowDirty ? ['add', '-A'] : ['add', CFG.versionFile];
     git(stagedArgs);
     const hasStaged = !gitOk(['diff', '--cached', '--quiet']);
     if (hasStaged) {
@@ -941,7 +1079,7 @@ ${C.g}发版完成 v${ver}${C.z}
   } catch (e) {
     if (manifestOriginal) {
       restoreManifest(manifestOriginal);
-      console.error(`\n${C.y}已把 manifest.json 还原到 ${currentVer}${C.z}`);
+      console.error(`\n${C.y}已把 ${CFG.versionFile} 还原到 ${currentVer}${C.z}`);
     }
     console.error(`\n${C.r}[FAIL]${C.z} ${e.message}`);
     if (e.stack && process.env.RELEASE_DEBUG) console.error(e.stack);

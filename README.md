@@ -214,7 +214,39 @@ node tools/release.js --draft 0.2.2    # 发成草稿，先自己看一眼再点
 
 凭据按顺序取：`GITHUB_TOKEN` / `GH_TOKEN` / `GITHUB_PERSONAL_ACCESS_TOKEN` 环境变量 → Windows 凭据管理器（git 的 `wincred`）→ `~/.git-credentials`。脚本只报告来源和长度，**不打印 token 内容**，也不落盘。
 
-常用参数：`--allow-dirty`（连同未提交的改动一起发）、`--no-push`（只做本地部分，不碰 GitHub）、`--skip-verify`（跳过回下载校验）、`--note "…"` 或 `--note-file <文件>`（在自动生成的变更列表后面追加发版说明）。
+常用参数：`--allow-dirty`（连同未提交的改动一起发）、`--no-push`（只做本地部分，不碰 GitHub）、`--skip-verify`（跳过回下载校验）、`--note "…"` 或 `--note-file <文件>`（在自动生成的变更列表后面追加发版说明）、`--color` / `--no-color`（是否使用 ANSI 颜色，默认跟随输出是否为终端）。
+
+### 搬到别的项目用
+
+这个脚本不绑定 Eagle 插件。把 `tools/release.js` 复制到任意仓库的 `tools/` 下，再在仓库根写一个可选的 `release.config.json`：
+
+```json
+{
+  "packageName": "some-cli-tool",
+  "displayName": "Some CLI Tool",
+  "rootFiles": ["package.json", "README.md", "index.js", "LICENSE"],
+  "packDirs": ["lib", "locales"],
+  "selfcheck": "",
+  "versionFile": "package.json",
+  "versionField": "version"
+}
+```
+
+所有字段都可省略，缺省值就是本项目（Eagle 插件）的设置。常用字段：
+
+| 字段 | 缺省 | 说明 |
+| --- | --- | --- |
+| `packageName` | `eagle-video-player` | zip 顶层目录名，也是资产文件名前缀 |
+| `displayName` | `Eagle 视频播放器插件` | Release 标题里的项目名 |
+| `rootFiles` | 9 个插件的根文件 | 打进包里的根级文件，`*` 与 `!` 支持排除 |
+| `packDirs` | `src`、`_locales`、`tools` | 整体打包的子目录 |
+| `selfcheck` | `tools/selfcheck.js` | 发版前跑的自检脚本，设为 `""` 跳过 |
+| `versionFile` / `versionField` | `manifest.json` / `version` | 版本号写在哪个文件、哪个字段（正则就地改写，不重排 JSON） |
+| `releaseBody` | 插件安装说明 + 键位表 | Release 正文模板数组，支持 `{{name}} {{ver}} {{zipName}} {{size}} {{sha}} {{changes}} {{repoUrl}}` |
+
+写错字段名会直接报错并列出全部可用字段，不会静默忽略。脚本其余部分（打包、SHA、幂等、回下载校验）与项目无关，拿来即用。
+
+> 唯一的环境依赖是 git 远程和 GitHub 凭据；`--check` 会先告诉你 token 身份和仓库权限对不对。
 
 ---
 
