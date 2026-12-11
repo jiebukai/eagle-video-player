@@ -286,9 +286,11 @@ function showHelp() {
 // ────────────────────────────────────────────────────────────
 
 /** 同步执行 git，返回 stdout；失败抛出含 stderr 的错误 */
+const GIT_BIN = process.env.GIT_BIN || 'git';
+
 function git(args, opts = {}) {
   try {
-    return cp.execFileSync('git', args, {
+    return cp.execFileSync(GIT_BIN, args, {
       cwd: ROOT,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -305,7 +307,7 @@ function git(args, opts = {}) {
 /** git 是否成功（不抛错），用于探测 */
 function gitOk(args) {
   try {
-    cp.execFileSync('git', args, { cwd: ROOT, stdio: 'ignore' });
+    cp.execFileSync(GIT_BIN, args, { cwd: ROOT, stdio: 'ignore' });
     return true;
   } catch {
     return false;
@@ -610,7 +612,7 @@ function tokenFromEnv() {
 function tokenFromGitCredential() {
   const input = 'protocol=https\nhost=github.com\n\n';
   try {
-    const out = cp.execFileSync('git', ['-c', 'credential.helper=wincred', 'credential', 'fill'], {
+    const out = cp.execFileSync(GIT_BIN, ['-c', 'credential.helper=wincred', 'credential', 'fill'], {
       cwd: ROOT,
       encoding: 'utf8',
       input,
