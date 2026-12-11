@@ -1,0 +1,27 @@
+{
+  "manifest": {
+    "app": {
+      "name": "影片播放器"
+    }
+  },
+  "player": {
+    "loading": "正在讀取播放清單…",
+    "empty-title": "找不到可播放的影片",
+    "empty-hint": "目前範圍內沒有外掛能解碼的影片（mp4 / mov / m4v / webm）。mkv、avi、wmv 請改用 Eagle 內建預覽視窗播放。",
+    "retry": "重試",
+    "playlist": "播放清單",
+    "playlist-empty": "清單是空的",
+    "help-title": "快速鍵",
+    "help-note": "在這裡方向鍵只控制進度；切換上一個 / 下一個影片請用 [ ]。",
+    "play": "播放 / 暫停",
+    "prev": "上一個影片",
+    "next": "下一個影片",
+    "mute": "靜音",
+    "loop": "循環播放",
+    "fullscreen": "全螢幕",
+    "help": "快速鍵說明",
+    "close": "關閉視窗",
+    "seek-back": "倒轉 5 秒",
+    "seek-forward": "快轉 5 秒"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "manifest": {
+    "app": {
+      "name": "Video Player"
+    }
+  },
+  "player": {
+    "loading": "Loading playlist…",
+    "empty-title": "No playable video found",
+    "empty-hint": "Nothing in this scope can be decoded by the plugin (mp4 / mov / m4v / webm). Use Eagle's built-in preview for mkv, avi and wmv.",
+    "retry": "Retry",
+    "playlist": "Playlist",
+    "playlist-empty": "Playlist is empty",
+    "help-title": "Keyboard shortcuts",
+    "help-note": "Arrow keys seek here; use [ ] to switch videos.",
+    "play": "Play / Pause",
+    "prev": "Previous video",
+    "next": "Next video",
+    "mute": "Mute",
+    "loop": "Loop",
+    "fullscreen": "Fullscreen",
+    "help": "Keyboard help",
+    "close": "Close window",
+    "seek-back": "Back 5s",
+    "seek-forward": "Forward 5s"
+  }
+}

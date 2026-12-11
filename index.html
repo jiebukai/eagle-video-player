@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>视频播放器</title>
+    <link rel="stylesheet" href="./src/player.css" />
+</head>
+<body>
+<div id="app" tabindex="0" aria-label="视频播放器">
+
+    <div id="workspace">
+
+        <!-- ---------------- 画面区 ---------------- -->
+        <div id="video-pane">
+
+            <video id="video" playsinline preload="auto"></video>
+
+            <!-- 顶部：文件名与窗口操作 -->
+            <header id="topbar">
+                <div class="title-wrap">
+                    <div id="title" class="title">—</div>
+                    <div id="subtitle" class="subtitle"></div>
+                </div>
+                <div class="bar-actions">
+                    <button id="btn-close" class="icon-btn ghost" title="关闭窗口">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M6 6l12 12M18 6l-12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </header>
+
+            <!-- 中央反馈 -->
+            <div id="hud" class="hidden"></div>
+
+            <!-- 加载态 -->
+            <div id="loading" class="overlay">
+                <div class="spinner"></div>
+                <div class="loading-text">正在读取播放列表…</div>
+                <div class="loading-sub" id="loading-sub"></div>
+            </div>
+
+            <!-- 空态 / 错误态 -->
+            <div id="empty" class="overlay hidden">
+                <div class="empty-title" id="empty-title">没有找到可播放的视频</div>
+                <div class="empty-hint" id="empty-hint"></div>
+                <div class="empty-actions">
+                    <button id="btn-retry" class="text-btn">重试</button>
+                </div>
+            </div>
+
+            <div id="toast"></div>
+        </div>
+
+        <!-- ---------------- 播放列表 ---------------- -->
+        <aside id="playlist-pane">
+            <div id="playlist-head">
+                <span class="pl-title">播放列表</span>
+                <span class="pl-count" id="playlist-count">0</span>
+                <span class="spacer"></span>
+                <button id="btn-playlist-hide" class="icon-btn" title="收起播放列表">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M15 6l-6 6 6 6" />
+                    </svg>
+                </button>
+            </div>
+            <div id="playlist"></div>
+            <div id="playlist-empty" class="hidden">列表为空</div>
+        </aside>
+    </div>
+
+    <!-- ---------------- 底部控制栏 ---------------- -->
+    <footer id="bottombar">
+
+        <div id="progress">
+            <div id="progress-buffer"></div>
+            <div id="progress-played"></div>
+            <div id="progress-thumb"></div>
+        </div>
+
+        <div class="time-row">
+            <span id="time-current">00:00</span>
+            <span class="time-sep">/</span>
+            <span id="time-total">00:00</span>
+            <span class="time-spacer"></span>
+            <span id="counter">0 / 0</span>
+        </div>
+
+        <div id="controls">
+            <button id="btn-prev" class="icon-btn" title="上一个视频 [">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M18 6v12M14 6l-7 6 7 6M6 6v12" />
+                </svg>
+            </button>
+            <button id="btn-play" class="icon-btn" title="播放 / 暂停 Space">
+                <svg id="icon-play" viewBox="0 0 24 24" class="solid" aria-hidden="true">
+                    <path d="M8 5.5v13l10-6.5z" />
+                </svg>
+                <svg id="icon-pause" viewBox="0 0 24 24" class="solid hidden" aria-hidden="true">
+                    <path d="M8 5.5h3v13H8zM13 5.5h3v13h-3z" />
+                </svg>
+            </button>
+            <button id="btn-next" class="icon-btn" title="下一个视频 ]">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 6v12M10 6l7 6-7 6M18 6v12" />
+                </svg>
+            </button>
+
+            <span class="divider"></span>
+
+            <button id="btn-mute" class="icon-btn" title="静音 M">
+                <svg id="icon-vol-high" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 9.5h3.2L12 6v12l-4.8-3.5H4z" />
+                    <path d="M15.4 9a4.2 4.2 0 010 6M17.8 6.6a7.6 7.6 0 010 10.8" />
+                </svg>
+                <svg id="icon-vol-low" viewBox="0 0 24 24" class="hidden" aria-hidden="true">
+                    <path d="M4 9.5h3.2L12 6v12l-4.8-3.5H4z" />
+                    <path d="M15.4 9a4.2 4.2 0 010 6" />
+                </svg>
+                <svg id="icon-vol-mute" viewBox="0 0 24 24" class="hidden" aria-hidden="true">
+                    <path d="M4 9.5h3.2L12 6v12l-4.8-3.5H4z" />
+                    <path d="M16 9.5l4 4M20 9.5l-4 4" />
+                </svg>
+            </button>
+            <input id="volume" type="range" min="0" max="1" step="0.01" value="1" title="音量 ↑ / ↓" />
+
+            <span class="divider"></span>
+
+            <div id="rate-group">
+                <button id="btn-rate-minus" class="icon-btn" title="减速 -">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg>
+                </button>
+                <span id="rate">1×</span>
+                <button id="btn-rate-plus" class="icon-btn" title="加速 +">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12" /></svg>
+                </button>
+            </div>
+
+            <span class="divider"></span>
+
+            <button id="btn-loop" class="icon-btn" title="循环播放 L">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 11a7 7 0 015.6-6.9M19 13a7 7 0 01-5.6 6.9" />
+                    <path d="M10.6 4.1l-2 2.1 2.4 1.6M13.4 19.9l2-2.1-2.4-1.6" />
+                </svg>
+            </button>
+
+            <button id="btn-help" class="icon-btn" title="快捷键帮助 ?">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="8.5" />
+                    <path d="M9.6 9.4a2.5 2.5 0 014.8.9c0 1.7-2.4 1.8-2.4 3.4M12 16.8h.01" />
+                </svg>
+            </button>
+
+            <button id="btn-fullscreen" class="icon-btn" title="全屏 F">
+                <svg id="icon-fs-enter" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 4H4v5M15 4h5v5M15 20h5v-5M9 20H4v-5" />
+                </svg>
+                <svg id="icon-fs-exit" viewBox="0 0 24 24" class="hidden" aria-hidden="true">
+                    <path d="M4 9h5V4M20 9h-5V4M20 15h-5v5M4 15h5v5" />
+                </svg>
+            </button>
+
+            <span class="spacer"></span>
+
+            <button id="btn-playlist-toggle" class="icon-btn" title="播放列表 (Tab)">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 6h10M4 12h10M4 18h10M18 6v12M18 18h.01" />
+                </svg>
+            </button>
+        </div>
+    </footer>
+
+    <!-- ---------------- 快捷键帮助 ---------------- -->
+    <div id="help" class="hidden">
+        <div class="help-card">
+            <button id="btn-help-close" class="icon-btn help-close" title="关闭帮助">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6l-12 12" /></svg>
+            </button>
+            <h3>快捷键</h3>
+            <dl>
+                <dt><kbd>Space</kbd></dt><dd>播放 / 暂停</dd>
+                <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd><b>后退 / 前进 5 秒</b>（方向键只管进度，不切视频）</dd>
+                <dt><kbd>Shift</kbd>+<kbd>←</kbd> / <kbd>→</kbd></dt><dd>后退 / 前进 1 秒（精细定位）</dd>
+                <dt><kbd>Ctrl</kbd>+<kbd>←</kbd> / <kbd>→</kbd></dt><dd>后退 / 前进 60 秒（大跨度跳转）</dd>
+                <dt><kbd>[</kbd> / <kbd>]</kbd> 或 <kbd>,</kbd> / <kbd>.</kbd></dt><dd>上一个 / 下一个视频</dd>
+                <dt><kbd>↑</kbd> / <kbd>↓</kbd></dt><dd>音量 +5% / −5%</dd>
+                <dt><kbd>M</kbd></dt><dd>静音开关</dd>
+                <dt><kbd>=</kbd> / <kbd>-</kbd></dt><dd>播放速度 加快 / 减慢</dd>
+                <dt><kbd>0</kbd> … <kbd>9</kbd></dt><dd>跳到视频的 0% … 90%</dd>
+                <dt><kbd>Home</kbd> / <kbd>End</kbd></dt><dd>跳到开头 / 结尾</dd>
+                <dt><kbd>L</kbd></dt><dd>循环当前视频</dd>
+                <dt><kbd>Tab</kbd></dt><dd>显示 / 隐藏播放列表</dd>
+                <dt><kbd>F</kbd> 或双击画面</dt><dd>全屏 / 退出全屏</dd>
+                <dt><kbd>S</kbd></dt><dd>停止（回到 0 秒并暂停）</dd>
+                <dt><kbd>Esc</kbd></dt><dd>先退出全屏，再关闭帮助面板</dd>
+                <dt><kbd>?</kbd> 或 <kbd>/</kbd></dt><dd>显示 / 隐藏这个面板</dd>
+            </dl>
+            <p class="help-note">
+                方向键在这里只控制进度；浏览文件的上一个 / 下一个改用 <kbd>[</kbd> <kbd>]</kbd>。<br />
+                单击画面 = 播放 / 暂停，双击画面 = 全屏。
+            </p>
+        </div>
+    </div>
+
+</div>
+
+<script src="./src/playlist.js"></script>
+<script src="./src/demo-data.js"></script>
+<script src="./src/smoke-test.js"></script>
+<script src="./src/player.js"></script>
+</body>
+</html>

@@ -1,0 +1,695 @@
+/* ============================================================
+   Eagle 视频播放器 · 样式
+   风格目标：简约全白、线性图标、近似 PotPlayer 的克制感
+   ============================================================ */
+
+:root {
+    --bg: #ffffff;
+    --fg: #1c1f26;
+    --fg-dim: #8b9099;
+    --fg-faint: #b4b9c2;
+    --line: #ececf0;
+    --line-strong: #dfe2e8;
+    --hover: #f4f5f7;
+    --accent: #2f6fed;
+    --accent-soft: #eaf1ff;
+    --stage: #0b0d10;
+    --radius: 8px;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+.hidden {
+    display: none !important;
+}
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+}
+
+body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 13px/1.5 "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+}
+
+#app {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    outline: none;
+}
+
+#app.idle {
+    cursor: none;
+}
+
+/* ---------------- 工作区：画面 + 播放列表 ---------------- */
+
+#workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    background: var(--stage);
+}
+
+#video-pane {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--stage);
+    overflow: hidden;
+}
+
+#video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: var(--stage);
+}
+
+/* ---------------- 顶部浮层 ---------------- */
+
+#topbar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px 26px;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
+    opacity: 1;
+    transition: opacity 0.22s ease;
+    pointer-events: none;
+}
+
+#topbar .title-wrap {
+    flex: 1;
+    min-width: 0;
+}
+
+#topbar .title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+#topbar .subtitle {
+    margin-top: 2px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.72);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#topbar .bar-actions {
+    display: flex;
+    gap: 4px;
+    pointer-events: auto;
+}
+
+/* ---------------- 播放列表 ---------------- */
+
+#playlist-pane {
+    width: 296px;
+    flex: 0 0 296px;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    border-left: 1px solid var(--line);
+    transition: width 0.18s ease, flex-basis 0.18s ease, opacity 0.18s ease;
+}
+
+#app.playlist-hidden #playlist-pane {
+    width: 0;
+    flex-basis: 0;
+    opacity: 0;
+    border-left: 0;
+    overflow: hidden;
+}
+
+#playlist-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 12px 0 14px;
+    border-bottom: 1px solid var(--line);
+    flex: 0 0 auto;
+}
+
+#playlist-head .pl-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fg);
+}
+
+#playlist-head .pl-count {
+    font-size: 12px;
+    color: var(--fg-dim);
+    font-variant-numeric: tabular-nums;
+}
+
+#playlist-head .spacer {
+    flex: 1;
+}
+
+#playlist {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 6px 0;
+    scrollbar-width: thin;
+}
+
+#playlist::-webkit-scrollbar {
+    width: 8px;
+}
+
+#playlist::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border-radius: 4px;
+}
+
+.pl-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 46px;
+    padding: 0 12px 0 10px;
+    border-left: 3px solid transparent;
+    cursor: pointer;
+    transition: background 0.12s ease;
+}
+
+.pl-item:hover {
+    background: var(--hover);
+}
+
+.pl-item.active {
+    background: var(--accent-soft);
+    border-left-color: var(--accent);
+}
+
+.pl-item .pl-index {
+    flex: 0 0 26px;
+    text-align: right;
+    font-size: 12px;
+    color: var(--fg-faint);
+    font-variant-numeric: tabular-nums;
+}
+
+.pl-item.active .pl-index {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.pl-item .pl-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.pl-item .pl-name {
+    font-size: 12.5px;
+    color: var(--fg);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pl-item.active .pl-name {
+    font-weight: 600;
+}
+
+.pl-item .pl-meta {
+    margin-top: 1px;
+    font-size: 11px;
+    color: var(--fg-dim);
+    font-variant-numeric: tabular-nums;
+}
+
+.pl-item .pl-bad::after {
+    content: "无法解码";
+    margin-left: 6px;
+    padding: 0 5px;
+    font-size: 10px;
+    line-height: 15px;
+    color: #c0392b;
+    background: #fdecea;
+    border-radius: 3px;
+    vertical-align: 1px;
+}
+
+.pl-item.bad .pl-name {
+    color: var(--fg-faint);
+}
+
+#playlist-empty {
+    padding: 28px 16px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--fg-dim);
+}
+
+/* ---------------- 底部控制栏 ---------------- */
+
+#bottombar {
+    flex: 0 0 auto;
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+    padding: 0 12px 10px;
+    transition: opacity 0.22s ease;
+}
+
+#app.idle #bottombar,
+#app.idle #topbar {
+    opacity: 0;
+}
+
+#app.idle #bottombar {
+    pointer-events: none;
+}
+
+/* 进度条 */
+#progress {
+    position: relative;
+    height: 16px;
+    margin: 0 0 2px;
+    cursor: pointer;
+    touch-action: none;
+}
+
+#progress::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 6px;
+    height: 4px;
+    background: var(--line);
+    border-radius: 2px;
+}
+
+#progress-buffer,
+#progress-played {
+    position: absolute;
+    top: 6px;
+    left: 0;
+    height: 4px;
+    border-radius: 2px;
+    pointer-events: none;
+}
+
+#progress-buffer {
+    background: #dbe0e8;
+}
+
+#progress-played {
+    background: var(--accent);
+}
+
+#progress-thumb {
+    position: absolute;
+    top: 8px;
+    width: 12px;
+    height: 12px;
+    margin: -4px 0 0 -6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    pointer-events: none;
+    transition: transform 0.1s ease;
+}
+
+#progress:hover #progress-thumb {
+    transform: scale(1.25);
+}
+
+.time-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--fg-dim);
+    font-variant-numeric: tabular-nums;
+    padding: 0 2px 4px;
+}
+
+.time-row .time-spacer {
+    flex: 1;
+}
+
+/* 按钮行 */
+#controls {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+}
+
+.icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--fg);
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+
+.icon-btn:hover {
+    background: var(--hover);
+}
+
+.icon-btn:active {
+    background: var(--line);
+}
+
+.icon-btn.on {
+    color: var(--accent);
+    background: var(--accent-soft);
+}
+
+/* 深色画面上方的浮层按钮 */
+.icon-btn.ghost {
+    color: rgba(255, 255, 255, 0.88);
+}
+
+.icon-btn.ghost:hover {
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
+}
+
+.icon-btn.ghost.on {
+    background: rgba(255, 255, 255, 0.24);
+    color: #fff;
+}
+
+.icon-btn svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.icon-btn svg.solid {
+    fill: currentColor;
+    stroke: none;
+}
+
+#btn-play {
+    width: 40px;
+    height: 36px;
+}
+
+#btn-play svg {
+    width: 22px;
+    height: 22px;
+}
+
+#controls .divider {
+    width: 1px;
+    height: 18px;
+    margin: 0 8px;
+    background: var(--line);
+}
+
+#controls .spacer {
+    flex: 1;
+}
+
+/* 音量 */
+#volume {
+    width: 92px;
+    height: 4px;
+    margin: 0 6px 0 2px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: var(--line);
+    border-radius: 2px;
+    cursor: pointer;
+}
+
+#volume::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--fg);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+#volume:hover::-webkit-slider-thumb {
+    background: var(--accent);
+}
+
+/* 倍速 */
+#rate-group {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+}
+
+#rate {
+    min-width: 42px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- 中央提示 HUD ---------------- */
+
+#hud {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 10px 20px;
+    border-radius: var(--radius);
+    background: rgba(12, 14, 18, 0.74);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    backdrop-filter: blur(6px);
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+    white-space: nowrap;
+}
+
+#hud.hidden {
+    opacity: 0;
+}
+
+/* ---------------- 加载 / 空态 ---------------- */
+
+.overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 32px;
+    background: var(--stage);
+    color: #fff;
+    z-index: 20;
+    text-align: center;
+}
+
+.overlay.hidden {
+    display: none;
+}
+
+#loading .spinner {
+    width: 26px;
+    height: 26px;
+    border: 2px solid rgba(255, 255, 255, 0.18);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+#loading .loading-text {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+#loading .loading-sub {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.55);
+    min-height: 16px;
+}
+
+.empty-title {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.empty-hint {
+    max-width: 560px;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: rgba(255, 255, 255, 0.68);
+}
+
+.empty-actions {
+    margin-top: 6px;
+}
+
+.text-btn {
+    padding: 7px 20px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 6px;
+    background: transparent;
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.12s ease;
+}
+
+.text-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+/* ---------------- Toast ---------------- */
+
+#toast {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    transform: translate(-50%, 8px);
+    max-width: 80%;
+    padding: 9px 16px;
+    border-radius: var(--radius);
+    background: rgba(28, 31, 38, 0.94);
+    color: #fff;
+    font-size: 12.5px;
+    line-height: 1.6;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 30;
+}
+
+#toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+/* ---------------- 帮助面板 ---------------- */
+
+#help {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(10px);
+}
+
+#help.hidden {
+    display: none;
+}
+
+#help .help-card {
+    width: min(620px, calc(100% - 64px));
+    max-height: calc(100% - 64px);
+    overflow-y: auto;
+    padding: 22px 26px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--bg);
+    box-shadow: 0 12px 40px rgba(20, 24, 35, 0.12);
+}
+
+#help h3 {
+    margin: 0 0 14px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+#help dl {
+    display: grid;
+    grid-template-columns: minmax(150px, auto) 1fr;
+    gap: 9px 18px;
+    margin: 0;
+    align-items: baseline;
+}
+
+#help dt {
+    font-size: 12px;
+    color: var(--fg-dim);
+}
+
+#help dd {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--fg);
+}
+
+#help dd b {
+    color: var(--accent);
+}
+
+kbd {
+    display: inline-block;
+    min-width: 20px;
+    padding: 1px 6px;
+    border: 1px solid var(--line-strong);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: #fbfbfc;
+    font: 11.5px/1.6 "Consolas", "Menlo", monospace;
+    text-align: center;
+    color: #3a3f4a;
+}
+
+#help .help-note {
+    margin: 16px 0 0;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--fg-dim);
+}
+
+#help .help-close {
+    float: right;
+    margin: -6px -8px 0 0;
+}

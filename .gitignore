@@ -1,0 +1,18 @@
+# 打包产物（用 GitHub Releases 分发，不入库）
+*.zip
+*.7z
+
+# 依赖与缓存
+node_modules/
+.npm/
+package-lock.json
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# 本地产物
+*.log

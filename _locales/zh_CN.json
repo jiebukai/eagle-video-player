@@ -1,0 +1,27 @@
+{
+  "manifest": {
+    "app": {
+      "name": "视频播放器"
+    }
+  },
+  "player": {
+    "loading": "正在读取播放列表…",
+    "empty-title": "没有找到可播放的视频",
+    "empty-hint": "当前范围里没有插件能解码的视频（mp4 / mov / m4v / webm）。mkv、avi、wmv 请用 Eagle 自带预览窗口播放。",
+    "retry": "重试",
+    "playlist": "播放列表",
+    "playlist-empty": "列表为空",
+    "help-title": "快捷键",
+    "help-note": "方向键在这里只控制进度；浏览文件的上一个 / 下一个改用 [ ]。",
+    "play": "播放 / 暂停",
+    "prev": "上一个视频",
+    "next": "下一个视频",
+    "mute": "静音",
+    "loop": "循环播放",
+    "fullscreen": "全屏",
+    "help": "快捷键帮助",
+    "close": "关闭窗口",
+    "seek-back": "后退 5 秒",
+    "seek-forward": "前进 5 秒"
+  }
+}

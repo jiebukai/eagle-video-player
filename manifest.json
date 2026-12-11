@@ -1,0 +1,28 @@
+{
+    "id": "eagle-video-player",
+    "version": "0.2.0",
+    "platform": "all",
+    "arch": "all",
+    "name": "{{manifest.app.name}}",
+    "logo": "./logo.png",
+    "keywords": ["video", "player", "keyboard", "seek", "mp4"],
+    "fallbackLanguage": "en",
+    "languages": ["zh_CN", "zh_TW", "en"],
+    "devTools": false,
+    "main": {
+        "url": "index.html",
+        "multiple": false,
+        "frame": true,
+        "vibrancy": false,
+        "width": 1280,
+        "minWidth": 720,
+        "height": 800,
+        "minHeight": 460,
+        "opacity": 1,
+        "fullscreenable": true,
+        "maximizable": true,
+        "minimizable": true,
+        "resizable": true,
+        "backgroundColor": "#ffffff"
+    }
+}
